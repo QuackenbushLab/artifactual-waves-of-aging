@@ -23,14 +23,26 @@ library(ggplot2)
 library(patchwork)
 ```
 
+Add a `figs/fig2` directory if none exists.
+
+
+```{R}
+if (!dir.exists("figs/fig2")) {
+  dir.create("figs/fig2", recursive = TRUE)
+}
+```
+
+# Create the age distributions
+
 ```{R}
 set.seed(1989)
 uniform_ages = runif(n=200,min=21,max=70)
 gaussian_ages = rnorm(n=200,mean=50, sd=8)
 gaussian_mixture_ages = c(rnorm(n=100,35,6),rnorm(n=100,65,6))
-ipop_data = read.csv("../ipop_data_analysis/nonlinear_aging_data/sample_info.csv")
-ipop_ages = ipop_data$adjusted_age
+ipop_sample_data = getTranscriptomicSampleInfo()
+ipop_ages = ipop_sample_data$adjusted_age
 ```
+
 
 # Heatmaps of raw and smoothed null data
 
@@ -90,12 +102,12 @@ makeHeatmaps = function(data,dist,main_title ="",outfile="plot.jpeg")
 Make the heatmaps.
 
 ```{R}
-makeHeatmaps(data = uniform_data, dist = "uniform", main_title = "Uniform", outfile = "figs/uniform_heatmap")
-makeHeatmaps(data = gaussian_data, dist = "gaussian", main_title = "Gaussian", outfile = "figs/gaussian_heatmap")
+makeHeatmaps(data = uniform_data, dist = "uniform", main_title = "Uniform", outfile = "figs/fig2/uniform_heatmap")
+makeHeatmaps(data = gaussian_data, dist = "gaussian", main_title = "Gaussian", outfile = "figs/fig2/gaussian_heatmap")
 makeHeatmaps(data = gaussian_mixture_data, dist = "gaussian_mixture", main_title = "Gaussian\n Mixture",
-             "figs/gaussian_mixture_heatmap")
+             "figs/fig2/gaussian_mixture_heatmap")
 makeHeatmaps(data = ipop_data, dist = "ipop", main_title = "iPOP",
-             "figs/ipop_heatmap")
+             "figs/fig2/ipop_heatmap")
 ```
 
 # Age density plots
@@ -105,42 +117,42 @@ Add the bottom row, which shows the age densities.
 ```{R}
 p1 = ggplot(data = data.frame("age"=uniform_ages), 
        aes(x=age)) + 
-  geom_histogram(aes(y=..density..),color="black",fill="white") +
+  geom_histogram(aes(y=after_stat(density)),color="black",fill="white") +
   ggtitle("Uniform") + 
   theme_minimal() +
-  ylim(0,0.055) +
+  ylim(0,0.08) +
   theme(axis.title = element_text(size = 15),
         plot.title = element_text(size = 20, hjust = 0.5))
 
 p2 = ggplot(data = data.frame("age"=gaussian_ages), 
        aes(x=age)) + 
-  geom_histogram(aes(y=..density..),color="black",fill="white") +
+  geom_histogram(aes(y=after_stat(density)),color="black",fill="white") +
   ggtitle("Gaussian") + 
   theme_minimal() +
-    ylim(0,0.055) +
+    ylim(0,0.08) +
   theme(axis.title = element_text(size = 15),
         plot.title = element_text(size = 20, hjust = 0.5))
 
 p3 = ggplot(data = data.frame("age"=gaussian_mixture_ages), 
        aes(x=age)) + 
-  geom_histogram(aes(y=..density..),color="black",fill="white") +
+  geom_histogram(aes(y=after_stat(density)),color="black",fill="white") +
   ggtitle("Gaussian Mixture") + 
   theme_minimal() +
-    ylim(0,0.055) +
+    ylim(0,0.08) +
   theme(axis.title = element_text(size = 15),
         plot.title = element_text(size = 20, hjust = 0.5))
 
 p4 = ggplot(data = data.frame("age"=ipop_ages), 
        aes(x=age)) + 
-  geom_histogram(aes(y=..density..),color="black",fill="white") +
+  geom_histogram(aes(y=after_stat(density)),color="black",fill="white") +
   ggtitle("iPOP") + 
   theme_minimal() +
-    ylim(0,0.055) +
+    ylim(0,0.08) +
   theme(axis.title = element_text(size = 15),
         plot.title = element_text(size = 20, hjust = 0.5))
 
 p1 | p2 | p3 | p4
-ggsave("figs/age_densities_loess_example.jpeg",width=12,height=3)
+ggsave("figs/fig2/age_densities_loess_example.jpeg",width=12,height=3)
 ```
 
 # Cluster trajectories
@@ -156,12 +168,13 @@ plot_clusters = function(loessed_df, k,
   clusters = cutree(df_hclust,k=k)
   for(i in 1:k)
   {
-    cluster_data = loessed_df[,-1][,which(clusters == i)]
+    cluster_data = loessed_df[,-1][,which(clusters == i)] %>%
+      data.frame()
     centroid = apply(cluster_data,1,mean)
     plot(loessed_df$ages, centroid,
           xlab = "age", ylab = "molecule level",
          type="l", cex.axis = 1.5, cex.lab=1.25,
-         ylim=c(ymin,ymax)) #c(min(cluster_data),max(cluster_data)))
+         ylim=c(ymin,ymax))
     for(j in 1:ncol(cluster_data))
     {
       lines(loessed_df$ages, cluster_data[,j],lwd=0.3,col="grey")
@@ -177,28 +190,28 @@ plot_clusters = function(loessed_df, k,
 Plot trajectories for all four of the age distributions.
 
 ```{R}
-jpeg("figs/uniform_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
+jpeg("figs/fig2/uniform_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
 par(mfrow = c(2,3),oma = c(0, 0, 3, 0), mar = c(4, 4, 1, 1))
 plot_clusters(loessed_df = uniform_data[[2]],
               k=6)
 mtext("Uniform Age Distribution",outer=T, line=0, cex = 1.25)
 dev.off()
 
-jpeg("figs/gaussian_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
+jpeg("figs/fig2/gaussian_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
 par(mfrow = c(2,3),oma = c(0, 0, 3, 0), mar = c(4, 4, 1, 1))
 plot_clusters(loessed_df = gaussian_data[[2]],
               k=6)
 mtext("Gaussian Age Distribution",outer=T, line=0, cex = 1.25)
 dev.off()
 
-jpeg("figs/gaussian_mixture_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
+jpeg("figs/fig2/gaussian_mixture_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
 par(mfrow = c(2,3),oma = c(0, 0, 3, 0), mar = c(4, 4, 1, 1))
 plot_clusters(loessed_df = gaussian_mixture_data[[2]],
               k=6)
 mtext("Gaussian Mixture Age Distribution",outer=T, line=0, cex = 1.25)
 dev.off()
 
-jpeg("figs/ipop_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
+jpeg("figs/fig2/ipop_trajectories_yscale2.jpeg",width=6,height=6,units="in",res=300)
 par(mfrow = c(2,3),oma = c(0, 0, 3, 0), mar = c(4, 4, 1, 1))
 plot_clusters(loessed_df = ipop_data[[2]],
               k=6)
@@ -209,21 +222,21 @@ dev.off()
 Effect of increasing the number of clusters (Supplementary Figure)
 
 ```{R}
-jpeg("figs/supplement_gaussian_k2.jpeg",width=6,height=3,units="in",res=300)
+jpeg("figs/fig2/supplement_gaussian_k2.jpeg",width=6,height=3,units="in",res=300)
 par(mfrow = c(1,2),oma = c(0, 0, 3, 0), mar = c(4, 4, 1, 1))
 plot_clusters(loessed_df = gaussian_data[[2]],
               k=2)
 mtext("Gaussian Age Distribution, k=2",outer=T, line=0, cex = 1.25)
 dev.off()
 
-jpeg("figs/supplement_gaussian_k4.jpeg",width=6,height=4,units="in",res=300)
+jpeg("figs/fig2/supplement_gaussian_k4.jpeg",width=6,height=4,units="in",res=300)
 par(mfrow = c(2,2),oma = c(0, 0, 3, 0), mar = c(4, 4, 1, 1))
 plot_clusters(loessed_df = gaussian_data[[2]],
               k=4)
 mtext("Gaussian Age Distribution, k=4",outer=T, line=0, cex = 1.25)
 dev.off()
 
-jpeg("figs/supplement_gaussian_k6.jpeg",width=6,height=6,units="in",res=300)
+jpeg("figs/fig2/supplement_gaussian_k6.jpeg",width=6,height=6,units="in",res=300)
 par(mfrow = c(3,2),oma = c(0, 0, 3, 0), mar = c(4, 4, 1, 1))
 plot_clusters(loessed_df = gaussian_data[[2]],
               k=6)
@@ -231,4 +244,18 @@ mtext("Gaussian Age Distribution, k=6",outer=T, line=0, cex = 1.25)
 dev.off()
 ```
 
+
+## Session info 
+
+Print session info:
+
+```{R}
+sessionInfo()
+```
+
+Save session info to file:
+
+```{R}
+capture.output(sessionInfo(), file = "figs/fig2/hierarchical_session_info.txt")
+```
 

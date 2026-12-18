@@ -23,23 +23,32 @@ library(ggpubr)
 library(ggrepel)
 library(gridExtra)
 library(logr)
+library(massdataset)
 # optional for parallel processing
 library(foreach)
 library(doParallel)
 ```
 
-# Figure 5
 
-Load the sample data. 
+If a `figs/fig5` directory does not yet exist, create it.
 
 ```{R}
-ipop_sample_data = read.csv("../ipop_data_analysis/nonlinear_aging_data/sample_info.csv")
+if (!dir.exists("figs/fig5")) {
+  dir.create("figs/fig5")
+}
+```
+
+# Figure 5
+
+```{R joinData}
+ipop_sample_data = getTranscriptomicSampleInfo()
 ```
 
 Specify number of simulations and register parallel processing. Note that this is quite time consuming simulation because LOESS must be run on every molecule for every iteration and the span must be optimized. For illustration, we have set `nit=2` and `npred=50` in this notebook. To reproduce the paper, please set `nit=50` and `npred = 8556`.
 
 ```{R}
 nit = 2
+npred = 50
 doParallel::registerDoParallel(cores=2)
 ```
 
@@ -51,7 +60,7 @@ set.seed(1989)
 transcriptomic_ipop = foreach(i=1:nit) %dopar%
 { 
   test_age_dist(ipop_sample_data$adjusted_age,
-              npred = 50, 
+              npred = npred, 
               bucket = 20, 
               optimize_loess = T, 
               do_ipop = T,
@@ -63,7 +72,7 @@ transcriptomic_ipop = foreach(i=1:nit) %dopar%
 Save the results.
 
 ```{R}
-saveRDS(transcriptomic_ipop,file="transcriptomic_simulation_results.rds")
+saveRDS(transcriptomic_ipop,file="figs/fig5/transcriptomic_simulation_results.rds")
 ```
 
 Stop the cluster and close the log.
@@ -77,18 +86,16 @@ Plot the waves of aging. Note that you will need to adjust the y-axis depending 
 
 ```{R}
 plot_from_sim_list(transcriptomic_ipop,npred=8556) + 
-  #ylim(5000,7000) +
-  ylim(0,800)+
+  ylim(0,npred)+
   geom_vline(xintercept = 44, linetype = "dashed") +
   geom_vline(xintercept = 61, linetype = "dashed") +
-  annotate("text",x=48,y=5000,label="iPOP Tx Crest 1: 44") +
-  annotate("text",x=57.1,y=5000,label="iPOP Tx Crest 2: 61") +
+  annotate("text",x=48,y=0.75*npred,label="iPOP Tx Crest 1: 44") +
+  annotate("text",x=57.1,y=0.75*npred,label="iPOP Tx Crest 2: 61") +
   theme_minimal() +
   theme(title = element_text(hjust=0.5),
         legend.position = "none")
-ggsave("ipop_waves.jpeg",width=6,height=6,units="in")
+ggsave("figs/fig5/ipop_waves.jpeg",width=6,height=6,units="in")
 ```
-
 
 Plot the correlations.
 
@@ -118,5 +125,20 @@ ggplot(mean_profile, aes(x=npeeps/nrow(ipop_sample_data), y=mean_nhits, label=ce
   xlab("proportion of total study population falling in sliding window") +
   ylab("average # molecules/8556 with q < 0.05") + 
   theme_minimal()
-ggsave("hits_and_sample_size_quantiles.jpeg",width=7,height=6.5,units="in")
+ggsave("figs/fig5/hits_and_sample_size_quantiles.jpeg",width=7,height=6.5,units="in")
+```
+
+
+## Session info 
+
+Print session info:
+
+```{R}
+sessionInfo()
+```
+
+Save session info to file:
+
+```{R}
+capture.output(sessionInfo(), file = "figs/fig5/transcriptomic_null_example_session_info.txt")
 ```

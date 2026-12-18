@@ -1,34 +1,53 @@
 ---
-title: "Artifactual Waves of Aging: Figure 2"
+title: "Artifactual Waves of Aging"
 author: "Kate Shutta"
-date: "2026-04-10"
-output: html_document
+date: "2026-12-17"
+output:
+  rmdformats::robobook:
+    code_folding: show
+    toc_depth: 3
 ---
 
-# Libraries and packages
+# Introduction
 
-Load our custom functions for running LOESS+DE-SWAN and investigating simulation results.
+This Netbook is a standalone, executable interface for users to reproduce selected elements of our lab's paper "LOESS and DE-SWAN Induce Artifactual Waves of Molecular Aging". All code for the paper is available at https://github.com/QuackenbushLab/artifactual-waves-of-aging, including code for more complex simulations that are not as amenable to the notebook format. Data used are from Shen, X., Wang, C., Zhou, X., Zhou, W., Hornburg, D., Wu, S. and Snyder, M.P., 2024. Nonlinear dynamics of multi-omics profiles during human aging. Nature aging, 4(11), pp.1619-1634.
 
-```{R}
-source("../utils/loess_utils.R")
+# Setup
+
+## Package installation and loading
+
+Set `eval=T` in the chunk header below to install packages.
+
+```{R installPackages, eval=F}
+install.packages(pkgs = c("tidyverse","ggpubr","patchwork","devtools","logr"))
+library(devtools)
+devtools::install_github("lehallib/DEswan",build_vignettes = F)
+devtools::install_github("tidymass/massdataset")
 ```
 
-Load libraries.
-
-```{R}
+```{R loadPackages}
 library(DEswan)
-library(dplyr)
-library(ggplot2)
+library(tidyverse)
 library(ggpubr)
-library(gridExtra)
+library(ggrepel)
+library(logr)
+library(massdataset)
 library(patchwork)
 ```
 
-# Figure 2
+## Source custom code from our Github repository
+
+```{R sourceGithubCode}
+download.file("https://github.com/QuackenbushLab/artifactual-waves-of-aging/raw/refs/heads/main/utils/loess_utils.R",destfile="./loess_utils.R")
+source("loess_utils.R")
+```
+
+# Figure 3: Single-Gene Example
+
 
 Generate the random data, with ages drawn from a normal distribution with mean 55 and standard deviation 7 and gene expression levels drawn from a standard normal distribution.
 
-```{R}
+```{R generateNullData}
 set.seed(0303)
 age = rnorm(n=100, mean=55, sd=7)
 gene = rnorm(100)
@@ -36,14 +55,14 @@ gene = rnorm(100)
 
 Define the DE-SWAN parameters.
 
-```{R}
+```{R defDESwanParams}
 bucket = 20
 windows = seq(min(age)+bucket/2, max(age)-bucket/2,by=1)
 ```
 
 Define the grid of values for LOESS interpolation, run LOESS, and organize into a data frame for plotting.
 
-```{R}
+```{R doLOESS}
 loess_grid = seq(min(age),max(age),by=0.5)
 loess_mod = loess(gene ~ age)
 loess_original_data = predict(loess_mod)
@@ -56,9 +75,9 @@ df_loess = data.frame("loess_grid" = loess_grid,
                       "loess_data"= loess_data)
 ```
 
-Create Figure 2, panels a-d, from the simulated data and LOESS fit.
+### Figure 3a, Panel (i)
 
-```{R}
+```{R fig3ai}
 p1 = df %>% ggplot(aes(x=age,y=gene)) + 
   geom_ribbon(aes(xmin=min(windows)-bucket/2, 
                   xmax=min(windows)),
@@ -75,7 +94,9 @@ p1 = df %>% ggplot(aes(x=age,y=gene)) +
 p1
 ```
 
-```{R}
+### Figure 3a, Panel (ii)
+
+```{R fig3aii}
 p2 = df %>% ggplot(aes(x=age,y=gene)) +
   geom_ribbon(aes(xmin=min(windows)-bucket/2, 
                   xmax=min(windows)),
@@ -94,10 +115,9 @@ p2 = df %>% ggplot(aes(x=age,y=gene)) +
 p2
 ```
 
+### Figure 3a, Panel (iii)
 
-
-
-```{R}
+```{R fig3aiii}
 p3 = df %>% ggplot(aes(x=age,y=gene)) + 
   geom_ribbon(aes(xmin=min(windows)-bucket/2, 
                   xmax=min(windows)),
@@ -115,7 +135,9 @@ p3 = df %>% ggplot(aes(x=age,y=gene)) +
 p3
 ```
 
-```{R}
+### Figure 3a, Panel (iv)
+
+```{R fig3aiv}
 p4 = df %>% ggplot(aes(x=age,y=gene)) + 
   geom_ribbon(aes(xmin=min(windows)-bucket/2, 
                   xmax=min(windows)),
@@ -134,12 +156,12 @@ p4 = df %>% ggplot(aes(x=age,y=gene)) +
 p4
 ```
 
-View plots.
+### Figure 3a, all panels
 
-```{R}
+```{R fig3a, fig.width=12, fig.height=3}
 p1 + p2 + p3 + p4 + plot_layout(nrow = 1)
-ggsave("figs/loess_de_swan_figure_a.jpeg",width=12,height=3,dpi=300)
 ```
+
 
 Define "younger" and "older" windows for the first sliding window as an illustrative example.
 
@@ -155,7 +177,20 @@ df_loess$group = ifelse(df_loess$loess_grid < min(windows),"younger",
 df_loess$group = fct_reorder(df_loess$group, df_loess$loess_grid)
 ```
 
-Zoom in on the first window (age 35-45).
+Run DE-SWAN on the LOESS-interpolated data, using a bucket of size 20 and window centers incrementing by 1 year and designed to span the age range.
+
+```{R}
+bucket = 20
+windows = seq(min(age)+bucket/2, max(age)-bucket/2,by=1)
+de_swan_res = do_de_swan(age = df_loess$loess_grid,
+                response = t(data.frame(df_loess$loess_data)),
+                window = windows,
+                buckets_size = bucket)
+```
+
+### Figure 3b, Panel (i)
+
+Plot first window expression without LOESS.
 
 ```{R}
 q1 = df %>%
@@ -169,44 +204,10 @@ q1 = df %>%
   xlab("age") + 
   ylab("expression") +
   theme_minimal()
-
-q2 = ggplot(data = df, aes(x=age,y=gene)) +
-  xlim(min(windows)-bucket/2,min(windows)+bucket/2) +
-  geom_vline(xintercept = min(windows),col="grey") +
-  geom_ribbon(aes(xmin=-Inf, xmax=min(windows)),alpha=0.4,fill="peachpuff2") +
-  geom_ribbon(aes(xmin=min(windows), xmax=Inf), alpha=0.4,fill="darkseagreen1") +
-  geom_point(alpha = 0.5) +
-  geom_line(aes(x=age,y=loess_data_original),color="red") +
-  xlab("age") + 
-  ylab("expression") +
-  theme_minimal()
-```
-
-Run DE-SWAN on the LOESS-interpolated data, using a bucket of size 20 and window centers incrementing by 1 year and designed to span the age range.
-
-```{R}
-bucket = 20
-windows = seq(min(age)+bucket/2, max(age)-bucket/2,by=1)
-de_swan_res = do_de_swan(age = df_loess$loess_grid,
-                response = t(data.frame(df_loess$loess_data)),
-                window = windows,
-                buckets_size = bucket)
-```
-
-Plot first window expression without LOESS.
-
-```{R}
-q1 = ggplot(data = df, aes(x=age,y=gene)) +
-  xlim(min(windows)-bucket/2,min(windows)+bucket/2) +
-  geom_vline(xintercept = min(windows),col="grey") +
-  geom_ribbon(aes(xmin=-Inf, xmax=min(windows)),alpha=0.4,fill="peachpuff2") +
-  geom_ribbon(aes(xmin=min(windows), xmax=Inf), alpha=0.4,fill="darkseagreen1") +
-  geom_point() +
-  xlab("age") + 
-  ylab("expression") +
-  theme_minimal()
 q1
 ```
+
+### Figure 3b, Panel (ii)
 
 Plot first window ranks without LOESS. 
 
@@ -222,6 +223,8 @@ q8 = df %>%
         axis.title.x = element_blank()) 
 q8
 ```
+
+### Figure 3b, Panel (iii)
 
 Plot first window boxplots and Wilcoxon test without LOESS.
 
@@ -240,6 +243,7 @@ q7 = df %>%
 q7
 ```
 
+### Figure 3c, Panel (i)
 
 Plot first window LOESS-interpolated expression. 
 
@@ -260,6 +264,8 @@ q3 = df %>%
 q3
 ```
 
+### Figure 3c, Panel (ii)
+
 Plot first window LOESS-interpolated ranks.
 
 ```{R}
@@ -276,6 +282,8 @@ q6 = df_loess %>%
         axis.title.x = element_blank())
 q6
 ```
+
+### Figure 3c, Panel (iii)
 
 Plot first window boxplots and Wilcoxon test results for LOESS-interpolated data.
 
@@ -294,14 +302,19 @@ q5 = df_loess %>%
 q5
 ```
 
-View plots.
+### Figure 3b, all panels
 
-```{R}
+```{R fig3ball, fig.width=12, fig.height=4}
 (q1 + q8 + q7) 
-ggsave("figs/loess_de_swan_figure_b.jpeg",width=9,height=3.5,dpi=300)
-(q3 + q6 + q5)
-ggsave("figs/loess_de_swan_figure_c.jpeg",width=9,height=3.5,dpi=300)
 ```
+
+### Figure 3c, all panels
+
+```{R fig3call, fig.width=12, fig.height=4}
+(q3 + q6 + q5)
+```
+
+### Figure 3d
 
 Plot the age distribution next to significance for inspection in D.
 
@@ -319,14 +332,109 @@ p5 = de_swan_res %>%
   xlim(min(age),max(age)) + 
   theme_minimal()
 p0 + p5
-ggsave("figs/loess_de_swan_figure_d.jpeg",width=9,height=3.5,dpi=300)
 ```
 
-Confirm significance test p-value for text.
+### Text values
+
+The code below confirms the significance test p-value represented by ggplot2 in the figure.
 
 ```{R}
 df_young = df_loess %>% filter(group=="younger")
 df_old = df_loess %>% filter(group=="older")
 wilcox.test(df_young$loess_data,df_old$loess_data,
             exact=T)
+```
+
+# Figure 5: Transcriptomic Example
+
+## Download the necessary data.
+
+We need the iPOP age distribution to make this figure. More specifically, we need the distribution for those who had transcriptomic data assessed as reported in Shen et al. 2024. This is available on GitHub at the iPOP repository and we can download it with the `download.file` command. This will save the sample information (demographics) from the transcriptomics to a local file. We also have to download the transcriptomic data for the purpose of filtering the samples to only those who have transcriptomics. Finally, we load and join the sample data to identify the ages used in the transcriptomics analysis of Shen et al. 2024. The function `getTranscriptomicSampleInfo()` in `loess_utils.R` accomplishes all of these steps.
+
+```{R joinData}
+ipop_sample_data = getTranscriptomicSampleInfo()
+```
+
+## Set up the simulation
+
+Specify number of simulations and predictors. Note that this simulation is quite time consuming simulation because LOESS must be run on every molecule for every iteration and the span must be optimized. For illustration, we have set `nit=5` and `npred=50` in this notebook. To reproduce the paper, please set `nit=50` and `npred = 8556`. Additional code to implement this simulation with parallel processing is available in https://github.com/QuackenbushLab/artifactual-waves-of-aging.
+
+```{R}
+nit = 5
+npred = 50
+```
+
+Run LOESS + DE-SWAN on the iPOP age distribution for `nit` different random samples. In each case, the "expression levels" of the 8556 transcripts are simulated independently according to a uniform distribution. This chunk is cached to save repeat computation.
+
+```{R runSimulation, cache=T}
+nit = 5
+npred = 50
+
+set.seed(1989)
+
+transcriptomic_ipop = list()
+for(i in 1:nit)
+{ 
+  transcriptomic_ipop[[i]] = test_age_dist(ipop_sample_data$adjusted_age,
+              npred = 50, 
+              bucket = 20, 
+              optimize_loess = T, 
+              do_ipop = T,
+              do_log = F,
+              distribution = "standard_normal")
+}
+```
+
+## Figure 5a
+
+Plot the waves of aging. Note that you will need to adjust the y-axis depending on the number of predictors you use To reproduce the results of the paper, please set `ylim(5000,7000)` below.
+
+```{R fig5a}
+plot_from_sim_list(transcriptomic_ipop,npred=npred) + 
+  ylim(0,npred) +
+  geom_vline(xintercept = 44, linetype = "dashed") +
+  geom_vline(xintercept = 61, linetype = "dashed") +
+  annotate("text",x=48,y=0.8*npred,label="iPOP Tx Crest 1: 44") +
+  annotate("text",x=57.1,y=0.8*npred,label="iPOP Tx Crest 2: 61") +
+  theme_minimal() +
+  theme(title = element_text(hjust=0.5),
+        legend.position = "none")
+```
+
+## Figure 5b
+
+Plot the correlation between sample size in window and the number of hits.
+
+```{R fig5b}
+npeeps = list()
+npeeps[[40]] = sum(ipop_sample_data$adjusted_age >= 25 &
+                     ipop_sample_data$adjusted_age < 50 )
+for(i in seq(41,65,by=1))
+  npeeps[[i]] = sum(ipop_sample_data$adjusted_age >= (i-10) & 
+                         ipop_sample_data$adjusted_age < (i + 10))
+
+all_profiles = lapply(transcriptomic_ipop,function(x){get_profile(x[[2]])})
+for(i in 1:length(all_profiles))
+  all_profiles[[i]]$id = paste0("Trial:",i)
+
+all_profiles_df = Reduce(rbind.data.frame, all_profiles)
+mean_profile = all_profiles_df %>%
+  group_by(center) %>%
+  summarize(mean_nhits = mean(nhits))
+
+mean_profile$npeeps = unlist(npeeps)
+
+set.seed(1213)
+ggplot(mean_profile, aes(x=npeeps/nrow(ipop_sample_data), y=mean_nhits, label=center, color=center)) + 
+  geom_point() +
+  geom_label_repel() + 
+  xlab("proportion of total study population falling in sliding window") +
+  ylab("average # molecules with q < 0.05") + 
+  theme_minimal()
+```
+
+# Session Info
+
+```{R}
+devtools::session_info()
 ```

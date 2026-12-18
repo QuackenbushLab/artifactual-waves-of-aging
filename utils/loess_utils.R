@@ -368,3 +368,29 @@ generateOmics = function(ages, npred, distribution, optimize_loess=F)
   return(list("data"=my_responses,"loessed_df"=loessed_df))
 }
 
+# this function is used in the simulations to get the ipop age
+# distribution from source rather than reposting
+getTranscriptomicSampleInfo = function()
+{
+  
+  # We need the iPOP age distribution to make this figure. 
+  # More specifically, we need the distribution for those who had 
+  # transcriptomic data assessed as reported in Shen et al. 2024.
+  # This is available on GitHub at the iPOP repository and
+  # we can download it here with the `download.file` command. 
+  # This will save the sample information (demographics) from the 
+  # transcriptomics to a local file. 
+
+  if(!file.exists("sample_info"))
+    download.file("https://github.com/jaspershen-lab/ipop_aging/raw/511c44e27fbe2fc2165b6e0cfa20a9d836ade85a/3-data_analysis/plasma_transcriptome/data_preparation/sample_info",destfile = "sample_info")
+  if(!file.exists("transcriptomic_cross_sectional_info"))
+    download.file("https://github.com/jaspershen-lab/ipop_aging/raw/511c44e27fbe2fc2165b6e0cfa20a9d836ade85a/3-data_analysis/plasma_transcriptome/data_preparation/object_cross_section", destfile="transcriptomic_cross_sectional_info")
+
+  load("sample_info")
+  load("transcriptomic_cross_sectional_info")
+  ipop_sample_data = sample_info %>% filter(subject_id %in% names(object_cross_section)) %>%
+    select(subject_id, adjusted_age) %>%
+    unique()
+
+  return(ipop_sample_data)
+}
