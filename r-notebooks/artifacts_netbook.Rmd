@@ -188,7 +188,6 @@ de_swan_res = do_de_swan(age = df_loess$loess_grid,
                 buckets_size = bucket)
 ```
 
-
 ### Figure 3b, Panel (i)
 
 Plot first window expression without LOESS.
@@ -346,30 +345,14 @@ wilcox.test(df_young$loess_data,df_old$loess_data,
             exact=T)
 ```
 
-# Figure 4: Transcriptomic Example
+# Figure 5: Transcriptomic Example
 
 ## Download the necessary data.
 
-We need the iPOP age distribution to make this figure. More specifically, we need the distribution for those who had transcriptomic data assessed as reported in Shen et al. 2024. This is available on GitHub at the iPOP repository and we can download it here with the `download.file` command. This will save the sample information (demographics) from the transcriptomics to a local file. 
-
-```{R downloadSampleInfo}
-download.file("https://github.com/jaspershen-lab/ipop_aging/raw/511c44e27fbe2fc2165b6e0cfa20a9d836ade85a/3-data_analysis/plasma_transcriptome/data_preparation/sample_info",destfile = "sample_info")
-```
-
-We also have to download the transcriptomic data for the purpose of filtering the samples to only those who have transcriptomics.
-
-```{R downloadTranscriptomicInfo}
-download.file("https://github.com/jaspershen-lab/ipop_aging/raw/511c44e27fbe2fc2165b6e0cfa20a9d836ade85a/3-data_analysis/plasma_transcriptome/data_preparation/object_cross_section", destfile="transcriptomic_cross_sectional_info")
-```
-
-Finally, we load and join the sample data to identify the ages used in the transcriptomics analysis of Shen et al. 2024. 
+We need the iPOP age distribution to make this figure. More specifically, we need the distribution for those who had transcriptomic data assessed as reported in Shen et al. 2024. This is available on GitHub at the iPOP repository and we can download it with the `download.file` command. This will save the sample information (demographics) from the transcriptomics to a local file. We also have to download the transcriptomic data for the purpose of filtering the samples to only those who have transcriptomics. Finally, we load and join the sample data to identify the ages used in the transcriptomics analysis of Shen et al. 2024. The function `getTranscriptomicSampleInfo()` in `loess_utils.R` accomplishes all of these steps.
 
 ```{R joinData}
-load("sample_info")
-load("transcriptomic_cross_sectional_info")
-ipop_sample_data = sample_info %>% filter(subject_id %in% names(object_cross_section)) %>%
-  select(subject_id, adjusted_age) %>%
-  unique()
+ipop_sample_data = getTranscriptomicSampleInfo()
 ```
 
 ## Set up the simulation
@@ -402,11 +385,11 @@ for(i in 1:nit)
 }
 ```
 
-## Figure 4a
+## Figure 5a
 
 Plot the waves of aging. Note that you will need to adjust the y-axis depending on the number of predictors you use To reproduce the results of the paper, please set `ylim(5000,7000)` below.
 
-```{R fig4a}
+```{R fig5a}
 plot_from_sim_list(transcriptomic_ipop,npred=npred) + 
   ylim(0,npred) +
   geom_vline(xintercept = 44, linetype = "dashed") +
@@ -418,11 +401,11 @@ plot_from_sim_list(transcriptomic_ipop,npred=npred) +
         legend.position = "none")
 ```
 
-## Figure 4b
+## Figure 5b
 
 Plot the correlation between sample size in window and the number of hits.
 
-```{R fig4b}
+```{R fig5b}
 npeeps = list()
 npeeps[[40]] = sum(ipop_sample_data$adjusted_age >= 25 &
                      ipop_sample_data$adjusted_age < 50 )

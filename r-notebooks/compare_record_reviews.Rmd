@@ -13,7 +13,7 @@ library(UpSetR)
 ```
 
 ```{R}
-human_results = read_xlsx("ext/Record Reviews/three_literature_search_humans.xlsx", skip=1)
+human_results = read_xlsx("../ext/Record Reviews/three_literature_search_humans.xlsx", skip=1)
 names(human_results)[16:19] = c("lehallierCite_khs",
                                 "methodology_khs",
                                 "ageTopic_khs",
@@ -37,7 +37,7 @@ names(claude_results)[16:19] = c("lehallierCite_claude",
 Read Codex results.
 
 ```{R}
-codex_results = read_xlsx("../ext/Record Reviews/three_literature_search_shared_for_codexGPT_classified.xlsx", skip=1)
+codex_results = read_xlsx("../ext/Record Reviews/three_literature_search_shared_for_chatGPT_classified.xlsx", skip=1)
 names(codex_results)[16:19] = c("lehallierCite_codex",
                                 "methodology_codex",
                                 "ageTopic_codex",
@@ -225,4 +225,15 @@ aging = list("MC"=all_results[all_results$ageTopic_mc == 1,]$Index,
 upset(UpSetR::fromList(aging), sets = rev(names(aging)), keep.order=T)
 grid.text("Main Topic Aging/Age-Related Disease", 0.65, 0.95)
 dev.off()
+```
+
+A more generous search:
+
+```{R}
+top_hits_soft = all_results %>% filter(lehallierCite_khs == 1,
+                       lehallierCite_mc == 1,
+                       methodology_khs %in% c(0.5,1) |
+                       methodology_mc %in% c(0.5,1),
+                       ageTopic_khs == 1,
+                       ageTopic_mc == 1) 
 ```

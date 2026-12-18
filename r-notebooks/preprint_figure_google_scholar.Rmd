@@ -36,3 +36,9 @@ ggsave(file="literature_search_timeline.jpeg",width=6,height=4)
 dim(dat)
 sum(dat$Cites)
 ```
+
+Look at Nature journals.
+
+```{R}
+nat = dat %>% filter(Publisher == "nature.com") %>% filter(grepl("Nature",Source))
+```
